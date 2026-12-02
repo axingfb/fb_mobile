@@ -1,10 +1,12 @@
 const paths = {
   home: '/', daily: '/daily-rewards', game: '/game', promos: '/promos', newbie: '/promos/newbie-rewards', filcoin: '/filcoin',
-  rank: '/game-ranking', rtpAbout: '/game-ranking/about-rtp',
+  promoLoss: '/promos/loss-cashback', promoRebate: '/promos/daily-rebate',
+  promoKyc: '/promos/kyc-rewards', promoVip: '/promos/vip-center',
+  search: '/search', rank: '/game-ranking', rtpAbout: '/game-ranking/about-rtp',
   coinMall: '/filcoin/mall', coinFaq: '/filcoin/faq', coinHistory: '/filcoin/history',
   my: '/my', responsible: '/my/responsible-gaming', vip: '/my/vip', verification: '/my/verification',
   transaction: '/my/transaction', bets: '/my/bet-history', bonus: '/my/bonus', accounts: '/my/accounts',
-  news: '/my/news', about: '/my/about', feedback: '/my/feedback', feedbackHistory: '/my/feedback/history', brandIntro: '/my/about/brand-introduction', skins: '/my/skins',
+  news: '/my/news', about: '/my/about', feedback: '/my/feedback', feedbackHistory: '/my/feedback/history', brandIntro: '/my/about/brand-introduction', terms: '/my/about/terms-of-use', privacy: '/my/about/privacy-policy', skins: '/my/skins',
 };
 const navigation = [['home','Home'], ['game','Game'], ['promos','Promos'], ['filcoin','Filcoin'], ['my','My']];
 const icons = {
@@ -35,6 +37,10 @@ const icons = {
   spark:'<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/>',
   phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 5h4"/>',
   shirt:'<path d="m8 4-6 4 3 5 3-2v9h8v-9l3 2 3-5-6-4a4 4 0 0 1-8 0Z"/>',
+  cake:'<path d="M4 19h16v-5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v5Zm0-3c2 0 2 1 4 1s2-1 4-1 2 1 4 1 2-1 4-1M8 12V8m4 4V8m4 4V8M8 5h.01M12 5h.01M16 5h.01"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-14 6 5 2 5-4"/>',
+  trend:'<path d="m3 17 6-6 4 4 7-8m-5 0h5v5"/>',
+  trophy:'<path d="M7 4h10v6a5 5 0 0 1-10 0V4ZM7 6H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v5m-4 0h8"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
 };
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
@@ -74,28 +80,18 @@ function gameCover(game, className = 'game-cover') {
 }
 
 const promoDeadline = '<time datetime="2026-12-31T23:59:59+08:00">Dec 31, 2026 · 11:59 PM PHT</time>';
-const promoImages = [
-  'loss-cashback', 'first-three-deposits', 'daily-rebate',
-  'semi-monthly-vip', 'registration-kyc', 'vip-club',
-].map(name => `./assets/promos/${name}.webp`);
-
-function shuffledPromoImages() {
-  const images = [...promoImages];
-  for (let index = images.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
-    [images[index], images[other]] = [images[other], images[index]];
-  }
-  return images;
-}
-
 const offers = [
-  ['Daily 5% Loss CashBack', '5%', 5, 'Daily cashback on qualifying losses.', 'game', 'More Games'],
-  ['First 3 Deposits Promotion', '1–3', 1],
-  ['Daily 1% Rebate Bonus', '1%', 3, 'A daily rebate on eligible play.', 'game', 'More Games'],
-  ['Semi-Monthly VIP Bonus', 'VIP', 4, 'Eligibility and rewards depend on your VIP tier and qualifying activity.', 'vip', 'VIP Center'],
-  ['New Register-KYC Bonus', 'KYC', 2, 'A registration bonus for eligible new members who complete identity verification.', 'verification', 'KYC Verification'],
-  ['VIP Club', 'VIP', 0, 'View your VIP level and available benefits.', 'vip', 'VIP Center'],
+  ['Daily 5% Loss CashBack', 'loss-cashback', 'promoLoss'],
+  ['Daily 1% Rebate Bonus', 'daily-rebate', 'promoRebate'],
+  ['First 3 Deposits Promotion', 'first-three-deposits', 'newbie'],
+  ['Semi-Monthly VIP Bonus', 'semi-monthly-vip', 'promoVip'],
+  ['New Register-KYC Bonus', 'registration-kyc', 'promoKyc'],
+  ['VIP Club', 'vip-club', 'promoVip'],
 ];
+const promoPageTitles = {
+  promoLoss: offers[0][0], promoRebate: offers[1][0], newbie: 'Newbie Rewards',
+  promoKyc: 'KYC Rewards', promoVip: 'VIP Center',
+};
 const depositStages = [
   ['1st Deposit', '200', 200],
   ['2nd Deposit', '600', 200],
@@ -128,6 +124,7 @@ try {
 } catch {}
 let draft = { ...limits };
 let pendingGame;
+let gameLoadTimer;
 const manilaOffset = 8 * 60 * 60 * 1000;
 const dayLength = 24 * 60 * 60 * 1000;
 const removalDelay = 30_000;
@@ -154,7 +151,7 @@ const main = document.querySelector('#main');
 const nav = document.querySelector('#nav');
 const status = document.querySelector('#status');
 const dialog = document.querySelector('#dialog');
-const route = () => Object.keys(paths).find(key => paths[key] === (location.hash.slice(1) || '/')) ?? 'home';
+const route = () => Object.keys(paths).find(key => paths[key] === (location.hash.slice(1).split('?')[0] || '/')) ?? 'home';
 
 function announce(message) {
   status.textContent = message;
@@ -256,6 +253,18 @@ const rtpSamples = [
 ];
 const multiplierSamples = [[0, 10, 8530], [8, 5, 3620], [3, 2, 1290], [4, 20, 2400], [10, 3, 1850], [11, 8, 9800]];
 const popularGames = [[0, 13900], [8, 9870], [1, 5550], [10, 5366], [2, 5350], [11, 3128], [9, 1897], [12, 1684]];
+let searchReturn = 'home';
+let searchQuery = '';
+let searchCategory = 'All Game';
+const supportTopics = ['Promotions', 'KYC', 'Withdrawal/Deposit', 'Account Related', 'Others'];
+const supportReplies = [
+  'You can find current offers and their terms in Promos. Which offer do you need help with?',
+  'You can check your verification status under My. What would you like help with?',
+  'You can check your transaction status under My. Is this about a deposit or a withdrawal?',
+  'What part of your account do you need help with?',
+  'What can we help you with today?',
+];
+const supportMessages = [];
 const homeNumber = new Intl.NumberFormat('en-PH');
 
 function heroSlide(index) {
@@ -375,17 +384,68 @@ function bindHomeCarousel() {
   scheduleCarousel();
 }
 
-function rewardTier([deposit, bet, credit, spins], details = false) {
+function rewardTier([deposit, bet, credit, spins]) {
   const content = `<span>${icon('promos')} <b>${homeNumber.format(credit)}</b> Free Credit</span>
     <span>${icon('filcoin')} <b>${spins}</b> Free Spins</span>
     <small>Deposit <b>${homeNumber.format(deposit)}</b></small>
     <small>Bet <b>${bet === null ? '—' : homeNumber.format(bet)}</b></small>`;
-  return details ? `<li class="reward-tier">${content}</li>` : link('daily', content, 'reward-tier');
+  return link('daily', content, 'reward-tier');
 }
 
+const dailyDetailBets = [200, 1000, 5000, 1000, 50000, 100000, 200000, 500000, 1000000, 3000000];
+const dailyRuleTiers = [
+  ['200–999', 1, 2], ['1,000–2,999', 10, 10], ['3,000–4,999', 20, 20], ['5,000–9,999', 40, 30],
+  ['10,000–29,999', 80, 50], ['30,000–49,999', 150, 60], ['50,000–99,999', 250, 75],
+  ['100,000–199,999', 400, 80], ['200,000–299,999', 800, 85], ['≥300,000', 1200, 85],
+];
+
 function dailyPage() {
-  return `<section class="card reward-card"><div class="reward-progress"><span>Deposit <b>0</b></span><span>Bet <b>0</b></span></div>
-    <ol class="reward-details">${rewardTiers.map(tier => rewardTier(tier, true)).join('')}</ol></section>`;
+  return `<section class="daily-hero">
+    <h1>Daily Deposit<br>&amp; Bet Activities</h1>
+    <p>Upon approval until <time datetime="2026-12-31">31 December 2026</time></p>
+    <img src="./assets/filcoin/credits.png" alt="">
+  </section>
+  <section class="daily-panel">
+    <h2>My Total Bonus</h2><strong class="daily-bonus">₱0</strong>
+    <dl class="daily-summary">
+      <div><dt>Total Collection Spins</dt><dd>0</dd></div>
+      <div><dt>Remaining Spins</dt><dd>0 <button class="primary" type="button" data-action="promo-spins">Spin</button></dd></div>
+      <div><dt>Spins Consumed</dt><dd>0</dd></div>
+    </dl>
+  </section>
+  <section class="daily-panel" aria-labelledby="daily-details-title">
+    <h2 id="daily-details-title">Reward Details</h2>
+    <div class="daily-days" role="group" aria-label="Reward day">
+      <button type="button" data-daily-day="Today" aria-pressed="true">Today</button>
+      <button type="button" data-daily-day="Yesterday" aria-pressed="false">Yesterday</button>
+    </div>
+    <ol class="daily-reward-list" aria-label="Today’s reward tiers">${rewardTiers.map(([deposit, , credit, spins], index) => `<li>
+      <div class="daily-reward-values">
+        <span>${icon('slots')}<span>Free Spins<strong>${spins}</strong></span></span>
+        <span><span>Bonus (₱)<strong>${homeNumber.format(credit)}</strong></span>${icon('filcoin')}</span>
+      </div>
+      <p>Deposit <b>₱${homeNumber.format(deposit)}</b> and bet <b>₱${homeNumber.format(dailyDetailBets[index])}</b> to unlock <small class="daily-tier-status">Locked</small></p>
+    </li>`).join('')}</ol>
+  </section>
+  <section class="daily-panel">
+    <h2>Activity Rules</h2>
+    <div class="daily-rules">
+      <h3>How to Qualify</h3>
+      <ol><li>Complete KYC verification.</li><li>Deposit at least ₱200 in a single day (00:00–23:59).</li>
+        <li>Wager the deposit amount once on the same day.</li><li>Your deposit tier sets the maximum reward you can claim.</li></ol>
+      <h3>Rewards by Tier</h3>
+      <table><thead><tr><th scope="col">Deposit (₱)</th><th scope="col">Turnover (₱)</th><th scope="col">Bonus (₱)</th><th scope="col">Free Spins</th></tr></thead>
+        <tbody>${dailyRuleTiers.map(([range, bonus, spins]) => `<tr><td>${range}</td><td>${range}</td><td>${homeNumber.format(bonus)}</td><td>${spins}</td></tr>`).join('')}</tbody></table>
+      <p>With a ₱3,000 deposit, you can unlock milestones through ₱3,000 turnover. The ₱5,000 milestone also requires a deposit in the ₱5,000–9,999 tier.</p>
+      <h3>Key Notes</h3>
+      <ol><li>Rewards are credited within two hours of reaching each turnover milestone.</li>
+        <li>Bonus credit requires 5× wagering before withdrawal. Free-spin winnings have no wagering requirement.</li>
+        <li>Free spins apply to the Super Ace and Fortune Gems series.</li>
+        <li>Limited to once per player per day. Duplicate accounts are disqualified.</li>
+        <li>This offer cannot be combined with the First Deposit Bonus.</li>
+        <li>Filbet may amend or cancel the promotion with PAGCOR approval.</li></ol>
+    </div>
+  </section>`;
 }
 
 function rankingResults() {
@@ -466,13 +526,13 @@ function aboutRtpPage() {
 function openRankingFilter(key, button) {
   const isType = key === 'type';
   const options = isType ? rankingTypes : rankingDays;
-  openDialog(isType ? 'Game Type' : 'Time', `<form data-ranking-filter="${key}">
-    <div class="screen-rank-options">${options.map((label, index) => `<label>
+  openDialog(isType ? 'Select Game Type' : 'Select Time', `<form data-ranking-filter="${key}">
+    <div class="selection-options">${options.map((label, index) => `<label class="selection-option">
       ${label}<input type="radio" name="value" value="${index}" ${index === rankingFilters[key] ? 'checked' : ''}>
     </label>`).join('')}</div>
     <div class="dialog-actions"><button type="button" class="secondary" data-action="rank-reset">Reset</button>
       <button type="submit" class="primary">Confirm</button></div>
-  </form>`, button);
+  </form>`, button, { selection: true });
 }
 
 function homeActivity() {
@@ -541,6 +601,77 @@ function homePage() {
   `;
 }
 
+function searchPage() {
+  return `<h1 class="sr-only">Search games</h1><div id="search-content">${searchResults()}</div>`;
+}
+
+function searchResults() {
+  if (!searchQuery) {
+    const trending = popularGames.slice(0, 5);
+    return `<section class="card search-recommended">
+      <h2>${icon('game')} Recommended Games</h2>${tiles([games[0], games[11]], true)}
+    </section><section class="card search-trending"><h2>${icon('spark')} Trending Games</h2>
+      <ol>${trending.map(([index], rank) => {
+        const game = games[index];
+        return `<li><button type="button" data-game="${index}">${gameCover(game, 'search-trending-cover')}
+          <span><strong>${game[0]}</strong><small>${game[1]}</small></span><small class="search-rank">Top ${rank + 1}</small></button></li>`;
+      }).join('')}</ol>
+    </section>`;
+  }
+  return `<div class="scroll-row categories search-categories" role="group" aria-label="Game categories">
+    ${['All Game', ...categories].map((name, index) => `<button type="button" data-search-category="${name}" aria-pressed="${name === searchCategory}">
+      <span class="category-icon">${icon(index ? categoryIcons[index - 1] : 'grid')}</span>${name}</button>`).join('')}
+  </div><section id="search-matches" aria-label="Search results" aria-live="polite">${searchMatches()}</section>`;
+}
+
+function searchMatches() {
+  const query = searchQuery.toLowerCase();
+  const matches = games.filter(([name, , type]) => name.toLowerCase().includes(query) &&
+    (searchCategory === 'All Game' || type === searchCategory));
+  return matches.length ? `${tiles(matches, true)}<p class="catalog-count">${matches.length} ${matches.length === 1 ? 'game' : 'games'} found</p>`
+    : '<div class="empty">No matching games.</div>';
+}
+
+function updateGameSearch(query) {
+  searchQuery = query.trim();
+  searchCategory = 'All Game';
+  main.querySelector('#search-content').innerHTML = searchResults();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function supportChat(button) {
+  const opener = dialog.contains(button) ? trigger : button;
+  if (dialog.open) dialog.close();
+  openDialog('Filbet Customer Service', `<div class="support-chat">
+    <div class="support-log" role="log" aria-label="Conversation">
+      <p class="support-incoming">Hello! What can we help you with today?</p>
+      <div class="support-topics" role="group" aria-label="Support topics">${supportTopics.map((topic, index) =>
+        `<button type="button" class="secondary" data-support-topic="${index}">${topic}</button>`).join('')}</div>
+    </div>
+    <p class="support-note">Simulated chat</p>
+    <form data-support-chat><input name="message" aria-label="Message" placeholder="Type a message" required maxlength="1000">
+      <button class="primary" type="submit">Send</button>
+    </form>
+  </div>`, opener, { chat: true });
+  for (const [message, reply] of supportMessages) appendSupportExchange(message, reply);
+}
+
+function appendSupportExchange(message, reply) {
+  const log = dialog.querySelector('.support-log');
+  for (const [className, value] of [['support-outgoing', message], ['support-incoming', reply]]) {
+    const bubble = document.createElement('p');
+    bubble.className = className;
+    bubble.textContent = value;
+    log.append(bubble);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+
+function sendSupportMessage(message, reply) {
+  supportMessages.push([message, reply]);
+  appendSupportExchange(message, reply);
+}
+
 function gameVendors() {
   const studios = [...new Set(games.filter(entry => entry[2] === category).map(entry => entry[1]))];
   return ['All', ...studios].map(name => `<button type="button" data-vendor="${name}" aria-pressed="${vendor === name}">${name === 'All' ? icon('grid') : ''}${name}</button>`).join('');
@@ -562,8 +693,8 @@ function gamePage() {
   <section id="game-results" aria-label="Game results" aria-live="polite">${gameResults()}</section>`;
 }
 
-function offerArt([, highlight, art]) {
-  return `<span class="offer-art art-${art}" aria-hidden="true"><b>${highlight}</b></span>`;
+function promoImage(asset) {
+  return `<img class="promo-list-image" src="./assets/promos/${asset}.webp" width="1041" height="381" alt="">`;
 }
 
 function depositBanner() {
@@ -582,7 +713,6 @@ function showDepositSlide(index) {
 }
 
 function promosPage() {
-  const images = shuffledPromoImages();
   return `<h1 class="sr-only">Promos</h1>
   <section class="promo-balances" aria-label="My rewards">
     ${link('filcoin', `<strong>${coinBalance.toFixed(2)}</strong><span>My Filcoin ${icon('next')}</span>`)}
@@ -597,16 +727,68 @@ function promosPage() {
     </div>
     </div>
   </section>
-  <section class="promo-list" aria-label="Offers">${offers.map((offer, index) => {
-    const content = `<img class="promo-list-image" src="${images[index % images.length]}" width="1041" height="381" alt=""><span class="offer-info"><strong>${offer[0]}</strong><small>Ends ${promoDeadline}</small>${icon('next')}</span>`;
-    return index === 1 ? link('newbie', content, 'promo-card') : `<button type="button" class="promo-card" data-promo="${index}">${content}</button>`;
-  }).join('')}</section>`;
+  <section class="promo-list" aria-label="Offers">${offers.map(([title, asset, destination]) =>
+    link(destination, `${promoImage(asset)}<span class="offer-info"><strong>${title}</strong><small>Ends at <time datetime="2026-12-31T23:59:59+08:00">12/31/2026 23:59:59</time></small>${icon('next')}</span>`, 'promo-card')
+  ).join('')}</section>`;
+}
+
+function promoTerms(rebate) {
+  const maximum = rebate ? '1.5% rebate' : '15% cashback';
+  return `<details class="card promo-terms">
+    <summary>Standard T&amp;C</summary>
+    <ol>
+      <li>Combined incentives are capped at ${maximum}. Once the cap is reached, similar promotions no longer apply.</li>
+      <li>Duplicate accounts may be disqualified, restricted or suspended.</li>
+      <li>Rule violations or abuse may result in disqualification and forfeiture of the remaining balance.</li>
+      <li>Rewards credited in error or through abuse may be withheld or reversed.</li>
+      <li>Filbet resolves disputes subject to applicable laws and regulations.</li>
+      <li>Contact support to verify missing rewards.</li>
+      <li>Platform records determine promotional results.</li>
+      <li>The Gaming System Administrator funds the prizes.</li>
+    </ol>
+  </details>`;
+}
+
+function rebateRows(day) {
+  const categories = day === 'Yesterday' ? ['Selected Slot Games (1%)', 'Slot (0.5%)'] :
+    ['Selected Slot (1%)', 'Slot Games (1%)', 'Live Games (1%)'];
+  return [...categories, 'Total'].map(category => `<tr><th scope="row">${category}</th><td>0</td><td>0</td></tr>`).join('');
+}
+
+function rebatePage(rebate) {
+  const asset = rebate ? 'daily-rebate' : 'loss-cashback';
+  return `<div class="promo-detail-art">${promoImage(asset)}</div>
+    <section class="card member-stack" aria-label="${rebate ? 'Rebate activity' : 'CashBack calculation'}">
+      ${rebate ? `<div class="scroll-row underline-tabs" role="group" aria-label="Rebate period">
+        ${['Today', 'Yesterday'].map(day => `<button type="button" data-rebate-day="${day}" aria-pressed="${day === 'Today'}" aria-controls="promo-rebate-rows">${day}</button>`).join('')}
+      </div>
+      <table class="deposit-tiers"><thead><tr><th scope="col">Category</th><th scope="col">Bet</th><th scope="col">Rebate Bonus</th></tr></thead><tbody id="promo-rebate-rows" aria-live="polite">${rebateRows('Today')}</tbody></table>` :
+      `<p>Daily CashBack is based on the previous day’s net loss and credited automatically at 5:00 AM the following day.</p>
+      <table class="deposit-tiers"><thead><tr><th scope="col">Category</th><th scope="col">Loss CashBack Bonus</th></tr></thead><tbody><tr><th scope="row">Selected Games</th><td>5%</td></tr></tbody></table>`}
+    </section>
+    ${promoTerms(rebate)}
+    ${link('game', 'More Games', 'primary member-link promo-detail-action')}`;
+}
+
+function promoKycPage() {
+  return `<div class="promo-detail-art">${promoImage('registration-kyc')}</div>
+    <dl class="card promo-detail-balances">
+      <div><dt>My Free Spins</dt><dd>0</dd></div><div><dt>Total Wins</dt><dd>₱0.00</dd></div>
+    </dl>
+    ${link('game', 'More Games', 'primary member-link promo-detail-action')}
+    <section class="card member-stack promo-introduction">
+      <h2>Promo Introduction</h2>
+      <section><h3>Activity Period</h3><p>Ends ${promoDeadline}.</p></section>
+      <section><h3>Overview</h3><p>Eligible members receive 30 free spins after their identity verification is approved. Spins expire when the promotion ends.</p></section>
+      <section><h3>How It Works</h3><p>New members and existing members who have yet to complete KYC qualify. Finish verification before the deadline. Rewards are issued one hour after approval.</p></section>
+      <section><h3>Key Notes</h3><p>Fraud, duplicate accounts and rule violations disqualify participants. Filbet may amend or cancel the promotion with PAGCOR approval.</p></section>
+    </section>`;
 }
 
 function newbiePage() {
-  return `<section class="newbie-hero"><h2>First 3 Deposits Promotion</h2></section>
+  return `<div class="promo-detail-art">${promoImage('first-three-deposits')}</div>
   <section class="promo-list" aria-label="Deposit rewards">
-    ${depositStages.map(([label, bonus, spins], index) => `<details class="card deposit-stage" ${index === depositSlide ? 'open' : ''}>
+    ${depositStages.map(([label, bonus, spins], index) => `<details class="card deposit-stage" ${index === 0 ? 'open' : ''}>
       <summary><span><strong>${label}</strong><small>Up to ₱${bonus} + ${spins} Free Spins</small></span><small>${index ? 'Locked' : 'In Progress'}</small>${icon('next')}</summary>
       ${index ? '<p class="dialog-note">Complete the previous deposit stage to unlock this reward.</p>' : `
         <table class="deposit-tiers"><thead><tr><th scope="col">Deposit</th><th scope="col">Bonus</th><th scope="col">Free Spins</th></tr></thead>
@@ -615,9 +797,11 @@ function newbiePage() {
         <div class="dialog-actions">${memberButton('Free Spins', 'promo-spins')}${memberButton('Deposit Now', 'member-deposit', 'primary')}</div>`}
     </details>`).join('')}
   </section>
-  <section class="card member-stack"><h2>Terms &amp; Conditions</h2>
-    <p>Ends ${promoDeadline}.</p>
-    <p>Eligible rewards are credited within one hour of each successful deposit. A 5× wagering requirement applies to the bonus and 2× turnover applies to the deposit principal. Wagering applies to Slots. Free Spin winnings have no wagering requirement.</p>
+  <section class="card member-stack promo-introduction">
+    <section><h2>Activity Period</h2><p>Ends ${promoDeadline}.</p></section>
+    <section><h2>Overview</h2><p>Eligible members can earn rewards on their first three deposits.</p></section>
+    <section><h2>General Mechanics</h2><p>Rewards are credited within one hour of each successful deposit. Slots wagering counts toward the 5× bonus wagering requirement and 2× deposit turnover requirement. Free Spin winnings have no wagering requirement.</p></section>
+    <section><h2>Key Notes</h2><p>Each member may claim once. Duplicate or fraudulent accounts are disqualified. Filbet may amend or end the promotion with PAGCOR approval.</p></section>
   </section>`;
 }
 
@@ -716,13 +900,12 @@ function coinMallResults() {
 }
 
 function coinMallPage() {
-  const select = (name, label, options, current) => `<label><span class="sr-only">${label}</span>
-    <select data-coin-filter="${name}">${options.map((option, index) =>
-      `<option value="${index}"${current === index ? ' selected' : ''}>${option}</option>`).join('')}</select>${icon('next')}</label>`;
+  const filter = (name, label, options, current) => selectionField(label,
+    options.map((option, index) => [String(index), option]), `data-coin-filter="${name}"`, String(current), true);
   return `<section class="card coin-mall" aria-label="Filcoins Mall products">
     <div class="coin-filters">
-      ${select('order', 'Sort by', coinOrders, coinOrder)}
-      ${select('range', 'Filcoins range', coinRanges.map(([label]) => label), coinRange)}
+      ${filter('order', 'Sort by', coinOrders, coinOrder)}
+      ${filter('range', 'Filcoins range', coinRanges.map(([label]) => label), coinRange)}
     </div>
     <div id="coin-products" aria-live="polite">${coinMallResults()}</div>
   </section>`;
@@ -751,7 +934,7 @@ const coinHistoryEmpty = () => coinHistoryTab === 'Earn Filcoins' ? 'No earning 
 const memberTitles = {
   responsible: 'Responsible Gaming', vip: 'VIP Center', verification: 'KYC Verification',
   transaction: 'Transaction', bets: 'Bet History', bonus: 'Bonus', accounts: 'Found Accounts',
-  news: 'News', about: 'About Filbet', feedback: 'Feedback', feedbackHistory: 'History', brandIntro: 'Brand Introduction', skins: 'Skins',
+  news: 'News', about: 'About Filbet', feedback: 'Feedback', feedbackHistory: 'History', brandIntro: 'Brand Introduction', terms: 'Terms of use', privacy: 'Privacy Policy', skins: 'Skins',
 };
 const accountRows = [['list','news'],['spark','about'],['chat','feedback'],['my','skins'],['shield','responsible']];
 const shortcuts = [['list','transaction','Transaction'],['history','bets','Bet History'],['promos','bonus','Bonus'],['wallet','accounts','Account']];
@@ -777,7 +960,53 @@ const accountLabel = account => `${account.type} · ${account.name} · •••
 const memberButton = (label, action, classes = 'secondary') => `<button type="button" class="${classes}" data-action="${action}">${label}</button>`;
 const settingContent = (symbol, label) => `<span class="row-icon">${icon(symbol)}</span><span>${label}</span><span class="setting-arrow">${icon('next')}</span>`;
 const accountTabs = (options, current, key, label) => `<div class="scroll-row underline-tabs member-tabs" role="group" aria-label="${label}">${options.map(option => `<button type="button" data-${key}="${option}" aria-pressed="${option === current}">${option}</button>`).join('')}</div>`;
-const selectOptions = options => options.map(label => `<option>${label}</option>`).join('');
+function selectionField(label, options, attributes, current = String(options[0]), hideLabel = false) {
+  const entries = options.map(option => Array.isArray(option) ? option : [option, option]);
+  const selected = entries.find(([value]) => String(value) === current) ?? entries[0];
+  return `<div class="selection-field">
+    ${hideLabel ? '' : `<span class="selection-label">${label}</span>`}
+    <button type="button" class="selection-trigger" data-action="open-selection" data-title="${label}" aria-label="${label}: ${escapeText(selected[1])}" aria-haspopup="dialog" aria-expanded="false">
+      <span>${escapeText(selected[1])}</span>${icon('next')}
+    </button>
+    <select hidden ${attributes}>${entries.map(([value, text]) => `<option value="${escapeText(value)}"${String(value) === String(selected[0]) ? ' selected' : ''}>${escapeText(text)}</option>`).join('')}</select>
+  </div>`;
+}
+
+const selectionSheet = document.querySelector('#selection-sheet');
+selectionSheet.querySelector('[data-close-selection]').innerHTML = icon('close');
+
+function openSelection(button) {
+  const field = button.closest('.selection-field');
+  const select = field.querySelector('select');
+  selectionSheet.querySelector('h2').textContent = `Select ${button.dataset.title}`;
+  const options = selectionSheet.querySelector('.selection-options');
+  options.innerHTML = Array.from(select.options, (option, index) => `<button type="button" class="selection-option" data-option="${index}" aria-pressed="${option.selected}" ${option.disabled ? 'disabled' : ''}>${escapeText(option.text)}</button>`).join('');
+  button.setAttribute('aria-expanded', 'true');
+
+  selectionSheet.onclick = event => {
+    const choice = event.target.closest('[data-option]');
+    if (choice) {
+      select.selectedIndex = Number(choice.dataset.option);
+      const label = select.selectedOptions[0].text;
+      button.querySelector('span').textContent = label;
+      button.setAttribute('aria-label', `${button.dataset.title}: ${label}`);
+      selectionSheet.close();
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    if (event.target.closest('[data-close-selection]') || event.target === selectionSheet) {
+      const { left, right, top, bottom } = selectionSheet.getBoundingClientRect();
+      if (event.target !== selectionSheet || event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) selectionSheet.close();
+    }
+  };
+  selectionSheet.addEventListener('close', () => {
+    button.setAttribute('aria-expanded', 'false');
+    if (button.isConnected && (!button.closest('dialog') || button.closest('dialog').open)) button.focus({ preventScroll: true });
+  }, { once: true });
+  selectionSheet.showModal();
+  options.querySelector('[aria-pressed="true"]:not(:disabled)')?.focus();
+}
+
 const emptyMember = message => `<p class="empty" role="status">${message}</p>`;
 const external = (url, label) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 
@@ -847,8 +1076,8 @@ function recordPage(kind) {
   return `<section class="member-stack">
     ${kind === 'transaction' ? accountTabs(['Deposit', 'Withdraw', 'Balance'], recordTab, 'record-tab', 'Transaction type') : ''}
     <div class="member-columns member-filters">
-      <label>${kind === 'bonus' ? 'Type' : 'Status'}<select id="record-filter">${selectOptions(types)}</select></label>
-      <label>Period<select id="record-period">${selectOptions(dates)}</select></label>
+      ${selectionField(kind === 'bonus' ? 'Type' : 'Status', types, 'id="record-filter"')}
+      ${selectionField('Time', dates, 'id="record-period"')}
     </div>
     ${kind === 'bets' ? '<div class="card member-columns"><div><small>Total Bet</small><strong>₱0.00</strong></div><div><small>Total Wins</small><strong>₱0.00</strong></div></div>' : ''}
     <div id="member-records">${recordRows(kind, types[0], dates[0])}</div>
@@ -888,25 +1117,140 @@ function walletAccounts() {
 }
 
 function vipPage() {
-  return `<section class="member-stack">
-    <div class="card row"><span class="avatar">${icon('spark')}</span><div><h2>Member · VIP 0</h2><small>Current tier · Bronze</small></div></div>
-    ${accountTabs(tiers, vipTier, 'vip-tier', 'VIP tier')}
-    <div id="vip-tier-content" class="member-stack">${vipTierContent()}</div>
+  return `<section class="vip-center">
+    <div class="vip-hero" data-tier="${vipTier}">
+      <div class="vip-profile"><span class="avatar member-avatar" data-frame="${member.frame}">${icon('my')}</span>
+        <div><strong>Member</strong><small>${icon('spark')} VIP 0</small></div>
+      </div>
+      <div id="vip-tier-content">${vipTierContent()}</div>
+      <div class="vip-tier-selector" role="group" aria-label="VIP tier">
+        ${tiers.map(tier => `<button type="button" data-vip-tier="${tier}" aria-pressed="${tier === vipTier}"><span></span>${tier}</button>`).join('')}
+      </div>
+    </div>
+    <div id="vip-progress-details" class="vip-progress-cards" aria-label="VIP progress">${vipProgress()}</div>
+    <section class="vip-section" aria-labelledby="vip-benefits-title">
+      <h2 id="vip-benefits-title">VIP Benefits</h2>
+      <div class="vip-benefits">${vipBenefits.map((benefit, index) => `<div class="vip-benefit">
+        <button type="button" class="vip-benefit-help" data-vip-rule="${benefit}" aria-label="${benefit} rules">${icon('help')}</button>
+        <span class="vip-benefit-icon">${icon(['promos', 'cake', 'calendar'][index])}</span>
+        <span class="vip-benefit-name">${benefit}</span>
+        <strong><span>+</span> ₱0</strong>
+      </div>`).join('')}</div>
+    </section>
+    <section class="vip-section" aria-labelledby="vip-rewards-title">
+      <div class="vip-section-heading"><h2 id="vip-rewards-title">Rewards</h2>
+        ${memberButton('Rewards Available ' + icon('next'), 'member-vip-rewards', 'vip-rewards-link')}
+      </div>
+      <div class="vip-rewards-card">
+        <span class="vip-rewards-icon">${icon('trophy')}</span>
+        <div><small>Available balance</small><strong>${memberMoney(0)}</strong></div>
+        <button type="button" class="secondary" disabled>Claim</button>
+      </div>
+    </section>
   </section>`;
 }
 
+const vipRetentionRules = [
+  ['VIP Level & Retention Rules', [
+    'Start at <strong>VIP0</strong> and upgrade automatically once you earn the XP needed for the next level.',
+    'Earn <strong>30% of the required XP within 30 days</strong> to keep your current VIP level and XP.',
+    'If you miss the target, you move <strong>down one level</strong> and keep your XP.',
+  ]],
+  ['XP Rules', [
+    'Slots / Bingo / Fishing / Sports → <strong>1 PHP = 1 XP</strong>',
+    'Live Casino → <strong>1 PHP = 0.6 XP</strong>',
+  ]],
+  ['Example', [
+    'If you reach VIP10 on 03/01, earn <strong>6,000 XP by 03/31</strong> to keep it. If you drop to VIP9, earn <strong>20,000 XP again</strong> to return to VIP10.',
+  ]],
+  ['Evaluation Cycle', [
+    'Your level is reviewed <strong>every 30 days at 03:00 AM</strong> after your last upgrade.',
+  ]],
+  ['Bonus Rules', [
+    'The <strong>Upgrade Bonus</strong> is credited immediately when you reach a new VIP level, once per level.',
+    'The <strong>Birthday Bonus</strong> is credited <strong>before 04:00 the day after your birthday</strong>.',
+    'All bonuses have a <strong>1× wagering requirement</strong>.',
+  ]],
+];
+
+const vipSemiMonthlyRules = [
+  ['Activity Period', [
+    'Until <strong>December 31, 2026</strong>',
+    'Qualifying periods run from the <strong>1st to the 15th</strong> and from the <strong>16th to the end of the month</strong>.',
+    'Bonuses are paid on the <strong>1st and 16th at 12:00 PM</strong>.',
+  ]],
+  ['How It Works', [
+    'Meet the cumulative deposit and valid slot bet requirements for your VIP tier.',
+    'Qualify for a higher tier to receive the <strong>Base Bonus + Tier Upgrade Reward</strong>.',
+    'Example: A Bronze member deposits ₱20,000 and reaches Gold slot turnover, earning <strong>₱17 + ₱177 = ₱194</strong>.',
+    'Claim rewards manually and complete <strong>1× slot wagering</strong> before withdrawal.',
+  ]],
+];
+
+const vipSemiMonthlyNotes = ['Notes', [
+  'VIP0 members are excluded.',
+  'Duplicate accounts and abuse can result in disqualification and forfeiture.',
+  'The promotion may change or end with PAGCOR approval.',
+  'Players are responsible for applicable taxes.',
+]];
+
+function vipBonusTable() {
+  const amounts = [
+    ['1,000', '2,000', '17', '0'],
+    ['5,000', '10,000', '77', '17'],
+    ['20,000', '50,000', '377', '177'],
+    ['50,000', '150,000', '777', '377'],
+    ['100,000', '500,000', '3,777', '777'],
+  ];
+  return `<table class="vip-rule-table" aria-label="Semi-monthly rewards by VIP tier">
+    <thead><tr>${['VIP Tier', 'Deposit', 'Slot Bet', 'Bonus', 'Tier Upgrade'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
+    <tbody>${tiers.map((tier, index) => `<tr><th scope="row">${tier}<small>${index * 6 + 1}–${(index + 1) * 6}</small></th>
+      ${amounts[index].map(amount => `<td>₱ ${amount}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function openVipRules(benefit, button) {
+  const semiMonthly = benefit === 'Semi-Monthly Bonus';
+  const section = ([heading, items]) => `<section class="vip-rule-section"><h3>${heading}</h3>
+    <ul>${items.map(item => `<li>${item}</li>`).join('')}</ul></section>`;
+  const content = semiMonthly
+    ? vipSemiMonthlyRules.map(section).join('') + vipBonusTable() + section(vipSemiMonthlyNotes)
+    : vipRetentionRules.map(section).join('');
+  openDialog(semiMonthly ? benefit : 'Monthly Retention Points',
+    `<div class="vip-rule-body" role="region" tabindex="0" aria-labelledby="dialog-title">${content}</div>`, button, {
+      description: semiMonthly ? 'Reward Details By Tier' : 'Level Details',
+      vipRules: true,
+    });
+}
+
 function vipTierContent() {
-  return `<div class="card member-stack">
-    <div class="row member-heading"><h2>${vipTier}</h2>${memberButton('Level details', 'member-vip-details', 'text-button')}</div>
-    ${vipTier === 'Bronze' ? accountTabs(['0','1','2','3','4','5','6'].map(level => `L${level}`), `L${vipLevel}`, 'vip-level', 'VIP level') : ''}
-    <div id="vip-progress-details" class="member-columns">${vipProgress()}</div>
+  const bronze = vipTier === 'Bronze';
+  return `<div class="vip-tier-summary">
+    <small>${bronze && vipLevel === 0 ? 'Current Tier' : 'VIP Tier'}</small>
+    <div class="vip-tier-title"><h2>${vipTier}</h2>${iconButton('help', 'Level details', 'member-vip-details')}</div>
+    <p id="vip-tier-status">${vipTierStatus()}</p>
   </div>
-  <div class="card member-stack"><h2>VIP Benefits</h2>${vipBenefits.map(benefit => `<button type="button" class="setting-row" data-vip-rule="${benefit}">${settingContent('promos', benefit)}</button>`).join('')}</div>
-  <div class="card row member-heading"><div><h2>Rewards Available</h2><small>₱0.00</small></div><button type="button" class="secondary" disabled>Claim</button></div>`;
+  ${bronze ? `<div class="vip-levels" role="group" aria-label="VIP level">
+    ${Array.from({ length: 7 }, (_, level) => `<button type="button" data-vip-level="L${level}" aria-pressed="${vipLevel === level}"><span></span>L${level}</button>`).join('')}
+  </div>` : ''}`;
+}
+
+function vipTierStatus() {
+  return vipTier === 'Bronze' && vipLevel === 0 ? '<strong>1,500.00</strong> Points needed to level up' : 'Locked';
 }
 
 function vipProgress() {
-  return `<div><small>Upgrade Progress</small><strong>${vipTier === 'Bronze' && vipLevel === 0 ? '0 / 1,500 XP' : 'Locked'}</strong></div><div><small>Retention Progress</small><strong>—</strong></div>`;
+  const current = vipTier === 'Bronze' && vipLevel === 0;
+  const progress = [
+    ['Upgrade Progress', 'trend', '1,500'],
+    ['Retention Progress', 'clock', '0'],
+  ];
+  return progress.map(([label, symbol, target]) => `<div class="vip-progress-card">
+    <h3>${label}</h3>
+    <div class="vip-progress-value"><div>${current ? `<strong>0</strong><small>/ ${target}</small>` : '<strong>Locked</strong>'}</div>
+      <span>${icon(symbol)}</span>
+    </div>
+  </div>`).join('');
 }
 
 function skinsPage() {
@@ -972,7 +1316,7 @@ function updateFeedbackPictures(form) {
 function verificationPage() {
   return member.verification ? `<div class="card member-stack"><h2>Verification status</h2><p>${member.verification}</p></div>` :
     `<form class="card member-stack member-form" data-member-form="verification">
-      <label>Document type <select name="document">${selectOptions(['National ID', 'Passport', 'Driver’s License'])}</select></label>
+      ${selectionField('Document type', ['National ID', 'Passport', 'Driver’s License'], 'name="document"')}
       <p>Sample verification uses the selected document type.</p>
       <button type="submit" class="primary">Submit for Review</button>
     </form>`;
@@ -981,9 +1325,36 @@ function verificationPage() {
 function aboutPage() {
   return `<section class="card settings-list" aria-label="About Filbet">
     ${link('brandIntro', settingContent('spark', 'Brand Introduction'), 'setting-row')}
-    <a class="setting-row" href="https://www.filbet.com/s-docs/terms-of-use">${settingContent('list', 'Terms of use')}</a>
-    <a class="setting-row" href="https://www.filbet.com/s-docs/privacy-policy">${settingContent('shield', 'Privacy policy')}</a>
+    ${link('terms', settingContent('list', 'Terms of use'), 'setting-row')}
+    ${link('privacy', settingContent('shield', 'Privacy policy'), 'setting-row')}
   </section>`;
+}
+
+// Summaries of Filbet’s published documents at /s-docs/terms-of-use and /s-docs/privacy-policy.
+const legalSections = {
+  terms: [
+    ['Operator and scope', 'GoTech Entertainment Inc. operates Filbet under Philippine gaming oversight. The terms govern use of the platform and explain ownership of its content and software.'],
+    ['Eligibility and registration', 'Players must be at least 21 and outside restricted groups. Registration requires accurate personal details, a government-issued ID and a selfie with the ID. Full verification is due before the first withdrawal or within three days of registration, whichever comes first.'],
+    ['Communications and personal data', 'Filbet may send administrative and promotional messages. It processes account information to operate the service and meet regulatory obligations.'],
+    ['Payments, refunds and tax', 'Payment accounts must match the registered player. Withdrawals are subject to verification and turnover rules. Refund eligibility depends on timing and whether funds were played. Winnings may be taxable.'],
+    ['Fair play and enforcement', 'Multiple accounts, fraud, collusion, bonus abuse, automation and game manipulation can lead to restrictions, canceled payments or account closure.'],
+    ['Service limitations and responsible gaming', 'The terms describe limits on liability for disruptions and failed transfers. Players can request betting restrictions or self-exclusion.'],
+  ],
+  privacy: [
+    ['Privacy commitment', 'Filbet describes how it handles personal information under the Philippine Data Privacy Act of 2012.'],
+    ['Information collected', 'The policy covers identity and contact details, verification photos, payment and transaction data, technical and device information, profile preferences, activity and marketing choices. It also describes how Filbet uses aggregated statistics.'],
+    ['Uses and disclosures', 'Information supports verification, account operations, payments, analytics, surveys, security, fraud prevention and legal compliance. Depending on the purpose, recipients can include verification vendors, payment and hosting providers, affiliates, regulators and integrity bodies.'],
+    ['Marketing preferences', 'Players can opt out through available site or SMS controls, or ask customer support.'],
+    ['Cookies', 'Filbet and authorized partners may use cookies to track activity and improve the service. Blocking cookies in browser settings can affect some features.'],
+    ['Consent, account details and inquiries', 'Players are expected to keep their information accurate. Suspected inaccuracies can affect registration or account access. The policy describes consent during registration or continued use and directs questions to live chat.'],
+  ],
+};
+
+function legalPage(key) {
+  return `<article class="card member-stack">
+    <small>Summary of Filbet’s published ${key === 'terms' ? 'terms of use' : 'privacy policy'}</small>
+    ${legalSections[key].map(([title, copy]) => `<section class="member-stack"><h2>${title}</h2><p>${copy}</p></section>`).join('')}
+  </article>`;
 }
 
 function brandIntroPage() {
@@ -1045,38 +1416,61 @@ function responsiblePage() {
 }
 
 const pages = {
-  rank: screenRankingPage, rtpAbout: aboutRtpPage, home: homePage, daily: dailyPage, game: gamePage, promos: promosPage, newbie: newbiePage, filcoin: filcoinPage, coinMall: () => filcoinPage(true),
+  search: searchPage, rank: screenRankingPage, rtpAbout: aboutRtpPage, home: homePage, daily: dailyPage, game: gamePage, promos: promosPage, newbie: newbiePage,
+  promoLoss: () => rebatePage(false), promoRebate: () => rebatePage(true),
+  promoKyc: promoKycPage, promoVip: vipPage, filcoin: filcoinPage, coinMall: () => filcoinPage(true),
   coinFaq: coinFaqPage, coinHistory: coinHistoryPage, my: myPage, responsible: responsiblePage,
   vip: vipPage, verification: verificationPage, transaction: () => recordPage('transaction'),
   bets: () => recordPage('bets'), bonus: () => recordPage('bonus'), accounts: accountsPage,
-  news: () => emptyMember('No announcements yet.'), about: aboutPage, brandIntro: brandIntroPage, feedback: feedbackPage, feedbackHistory: feedbackHistoryPage, skins: skinsPage,
+  news: () => emptyMember('No announcements yet.'), about: aboutPage, brandIntro: brandIntroPage, terms: () => legalPage('terms'), privacy: () => legalPage('privacy'), feedback: feedbackPage, feedbackHistory: feedbackHistoryPage, skins: skinsPage,
 };
 nav.innerHTML = navigation.map(([key,label]) => `<a href="#${paths[key]}" data-route="${key}"><span>${icon(key)}</span>${label}</a>`).join('');
 history.scrollRestoration = 'manual';
 
 function render(moveFocus = false) {
+  clearTimeout(gameLoadTimer);
+  const match = /^#\/game\/play\/(\d+)$/.exec(location.hash);
+  const game = match && games[Number(match[1])];
+  header.hidden = Boolean(game);
+  if (game) {
+    resetCarouselProgress();
+    nav.hidden = true;
+    document.title = `FB_Mobile · ${game[0]}`;
+    main.dataset.page = 'game-play';
+    startGameScene(game);
+    main.focus({ preventScroll: true });
+    return;
+  }
   const current = route();
   const rankingTitle = rankingTitles[current];
   const memberTitle = memberTitles[current];
   const coinTitle = coinSubpageTitles[current];
-  const active = rankingTitle ? 'game' : current === 'coinMall' || coinTitle ? 'filcoin' : current === 'daily' ? 'home' : current === 'newbie' ? 'promos' : memberTitle ? 'my' : current;
-  document.title = `FB_Mobile · ${(current === 'daily' ? 'Daily Rewards' : current === 'newbie' ? 'Newbie Rewards' : coinTitle || memberTitle) || rankingTitle || navigation.find(([key]) => key === active)[1]}`;
-  header.className = current === 'daily' || current === 'newbie' || memberTitle || coinTitle || rankingTitle ? 'topbar subbar' : 'topbar';
+  const promoTitle = promoPageTitles[current];
+  const active = current === 'search' ? 'game' : rankingTitle ? 'game' : current === 'coinMall' || coinTitle ? 'filcoin' : current === 'daily' ? 'home' : promoTitle ? 'promos' : memberTitle ? 'my' : current;
+  document.title = `FB_Mobile · ${(current === 'search' ? 'Search Games' : current === 'daily' ? 'Daily Rewards' : promoTitle || coinTitle || memberTitle) || rankingTitle || navigation.find(([key]) => key === active)[1]}`;
+  header.className = current === 'daily' ? 'topbar daily-topbar' : promoTitle || memberTitle || coinTitle || rankingTitle ? 'topbar subbar' : 'topbar';
   resetCarouselProgress();
-  const standaloneMember = ['about', 'feedback', 'feedbackHistory', 'brandIntro'].includes(current);
-  nav.hidden = Boolean(rankingTitle || standaloneMember);
+  const standaloneMember = ['about', 'feedback', 'feedbackHistory', 'brandIntro', 'terms', 'privacy'].includes(current);
+  nav.hidden = Boolean(current === 'search' || rankingTitle || standaloneMember || (promoTitle && current !== 'promoKyc'));
   clearFeedbackPictures();
-  if (rankingTitle) {
+  if (current === 'search') {
+    header.innerHTML = `${link(searchReturn, icon('back') + '<span class="sr-only">Back</span>', 'icon-button back')}
+      <form class="game-search-form" data-game-search>
+        <div class="game-search-field">${icon('search')}<input name="query" type="search" aria-label="Search game name" placeholder="Search game name" value="${escapeText(searchQuery)}">
+          <button type="button" class="icon-button" data-action="clear-game-search" aria-label="Clear search" ${searchQuery ? '' : 'hidden'}>${icon('close')}</button>
+        </div><button class="primary" type="submit" ${searchQuery ? '' : 'disabled'}>Search</button>
+      </form>`;
+  } else if (rankingTitle) {
     const target = current === 'rtpAbout' ? 'rank' : rankingReturn;
     header.innerHTML = `${link(target, icon('close') + '<span class="sr-only">Close</span>', 'icon-button back')}<h1>${rankingTitle}</h1>`;
   } else if (current === 'daily') {
-    header.innerHTML = `${link('home', icon('back') + '<span class="sr-only">Back to Home</span>', 'icon-button back')}<h1>Daily Rewards</h1>`;
-  } else if (current === 'newbie') {
-    header.innerHTML = `${link('promos', icon('back') + '<span class="sr-only">Back to Promos</span>', 'icon-button back')}<h1>Newbie Rewards</h1>`;
+    header.innerHTML = `${link('home', icon('back') + '<span class="sr-only">Back to Home</span>', 'icon-button back')}`;
+  } else if (promoTitle) {
+    header.innerHTML = `${link('promos', icon('back') + '<span class="sr-only">Back to Promos</span>', 'icon-button back')}<h1>${promoTitle}</h1>`;
   } else if (coinTitle) {
     header.innerHTML = `${link(coinReturn, icon('back') + '<span class="sr-only">Back to Filcoin</span>', 'icon-button back')}<h1>${coinTitle}</h1>`;
   } else if (standaloneMember) {
-    const back = { about: ['my', 'Back to My'], feedback: ['my', 'Close Feedback'], feedbackHistory: ['feedback', 'Back to Feedback'], brandIntro: ['about', 'Back to About Filbet'] };
+    const back = { about: ['my', 'Back to My'], feedback: ['my', 'Close Feedback'], feedbackHistory: ['feedback', 'Back to Feedback'], brandIntro: ['about', 'Back to About Filbet'], terms: ['about', 'Back to About Filbet'], privacy: ['about', 'Back to About Filbet'] };
     const [target, label] = back[current];
     const symbol = current === 'feedback' ? 'close' : 'back';
     header.innerHTML = `${link(target, icon(symbol) + `<span class="sr-only">${label}</span>`, 'icon-button back')}<h1>${memberTitle}</h1>
@@ -1089,7 +1483,7 @@ function render(moveFocus = false) {
       ${iconButton('search','Search games','search')}${iconButton('support','Support','support')}</div>`;
   }
   main.dataset.page = current;
-  if (memberTitle && current !== 'responsible' && !member.signedIn) {
+  if ((memberTitle || current === 'promoVip') && !['responsible', 'about', 'terms', 'privacy'].includes(current) && !member.signedIn) {
     main.innerHTML = `<section class="card member-stack"><h2>Log in to continue</h2>${link('my', 'Go to My', 'primary member-link')}</section>`;
   } else if (current === 'responsible') {
     draft = { ...limits };
@@ -1113,9 +1507,14 @@ function render(moveFocus = false) {
   }
 }
 
-function openDialog(title, content, opener, { symbol, tone = 'neutral', description, drawer = false } = {}) {
+function openDialog(title, content, opener, { symbol, tone = 'neutral', description, drawer = false, chat = false, vipRules = false, deposit = false, withdraw = false, selection = false } = {}) {
   trigger = opener;
+  dialog.classList.toggle('selection-sheet', selection);
+  dialog.classList.toggle('deposit-dialog', deposit || withdraw);
+  dialog.classList.toggle('withdraw-dialog', withdraw);
   dialog.classList.toggle('home-drawer', drawer);
+  dialog.classList.toggle('support-dialog', chat);
+  dialog.classList.toggle('vip-rules-dialog', vipRules);
   if (description) dialog.setAttribute('aria-describedby', 'dialog-description');
   else dialog.removeAttribute('aria-describedby');
   dialog.innerHTML = `<div class="dialog-top">
@@ -1139,7 +1538,7 @@ function bettingDialogDetails(amount) {
 
 function scheduleFields() {
   const [hour, minute] = scheduleDraft[scheduleSide].split(':').map(Number);
-  const select = (key, label, values, current) => `<label>${label}<select data-time-part="${key}">${values.map(([value,text]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
+  const select = (key, label, values, current) => selectionField(label, values, `data-time-part="${key}"`, String(current));
   return `${timeRange(scheduleDraft,true)}<div class="time-fields" role="group" aria-label="Edit ${scheduleSide} time">
     ${select('hour','Hour',Array.from({length:12},(_,i) => [i+1,String(i+1).padStart(2,'0')]),hour % 12 || 12)}
     ${select('minute','Minute',Array.from({length:60},(_,i) => [i,String(i).padStart(2,'0')]),minute)}
@@ -1219,9 +1618,15 @@ function showGameDialog(button, renderContent) {
 function playGame(button) {
   const now = Date.now();
   const index = Number(button.dataset.game);
-  const showDetails = () => showGameDialog(button, opener => gameDetails(index, opener));
+  const enterGame = () => {
+    if (!button.isConnected || !games[index]) return;
+    if (dialog.open) dialog.close();
+    history.pushState({ gameEntry: true }, '', `#/game/play/${index}`);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    render(true);
+  };
   if (!limits.bettingOn) {
-    showDetails();
+    enterGame();
     return;
   }
   const count = pendingGame?.button === button ? pendingGame.count + 1 : 1;
@@ -1239,14 +1644,103 @@ function playGame(button) {
   }
   pendingGame = { button, count, timer: setTimeout(() => {
     clearPendingGame();
-    showDetails();
+    enterGame();
   }, 500) };
 }
 
-function gameDetails(index, opener) {
-  const game = games[index];
-  const [name, studio] = game;
-  openDialog(name, `${gameCover(game, 'detail-art')}<small class="detail-meta">${studio}</small>`, opener);
+function exitGameScene() {
+  if (history.state?.gameEntry) history.back();
+  else location.hash = paths.game;
+}
+
+function startGameScene(game, position) {
+  clearTimeout(gameLoadTimer);
+  const duration = 1000 + Math.floor(Math.random() * 2001);
+  main.innerHTML = `<section class="game-scene" aria-label="${game[0]}">
+    <img class="game-scene-image" src="./assets/game-simulation.png" alt="Simulated game screen" hidden>
+    <div class="game-loading" role="status">
+      <strong>${game[0]}</strong><span>Loading…</span>
+      <span class="game-loading-track" aria-hidden="true"><span style="--load-duration: ${duration}ms"></span></span>
+    </div>
+    <button type="button" class="game-float" aria-label="Open shortcut menu" aria-haspopup="dialog" hidden>${icon('menu')}</button>
+  </section>`;
+  const scene = main.querySelector('.game-scene');
+  const ball = scene.querySelector('.game-float');
+  gameLoadTimer = setTimeout(() => {
+    scene.querySelector('.game-loading').remove();
+    scene.querySelector('.game-scene-image').hidden = false;
+    ball.hidden = false;
+    if (position) placeBall(...position);
+  }, duration);
+
+  let pointer;
+  let dragged = false;
+  let idleTimer;
+
+  function activate() {
+    ball.classList.add('active');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => ball.classList.remove('active'), 2200);
+  }
+
+  function placeBall(x, y) {
+    const margin = 8;
+    const left = Math.max(margin, Math.min(x, scene.clientWidth - ball.offsetWidth - margin));
+    const top = Math.max(margin, Math.min(y, scene.clientHeight - ball.offsetHeight - margin));
+    ball.style.inset = `${top}px auto auto ${left}px`;
+  }
+
+  ball.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    dragged = false;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, left: ball.offsetLeft, top: ball.offsetTop };
+    ball.setPointerCapture(event.pointerId);
+    activate();
+  });
+  ball.addEventListener('pointermove', event => {
+    if (pointer?.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    dragged = true;
+    placeBall(pointer.left + dx, pointer.top + dy);
+    activate();
+  });
+  ball.addEventListener('pointerup', event => {
+    if (pointer?.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    dragged = true;
+    placeBall(pointer.left + dx, pointer.top + dy);
+  });
+  ball.addEventListener('lostpointercapture', () => {
+    if (pointer && dragged) {
+      const center = ball.offsetLeft + ball.offsetWidth / 2;
+      placeBall(center < scene.clientWidth / 2 ? 0 : scene.clientWidth, ball.offsetTop);
+    }
+    pointer = undefined;
+    activate();
+  });
+  ball.addEventListener('click', event => {
+    if (dragged && event.detail) return;
+    activate();
+    openDialog('Shortcut Menu', `<div class="game-shortcuts">
+      ${[['wallet', 'Deposit', 'deposit'], ['history', 'Reload', 'reload'], ['close', 'Exit', 'exit']].map(([symbol, label, action]) =>
+        `<button type="button" data-game-shortcut="${action}">${icon(symbol)}<span>${label}</span></button>`).join('')}
+    </div>`, ball);
+    dialog.querySelector('.game-shortcuts').addEventListener('click', event => {
+      const action = event.target.closest('button')?.dataset.gameShortcut;
+      if (!action) return;
+      dialog.close();
+      if (action === 'deposit') openWallet('deposit', ball);
+      if (action === 'reload') {
+        startGameScene(game, [ball.offsetLeft, ball.offsetTop]);
+        main.focus({ preventScroll: true });
+      }
+      if (action === 'exit') exitGameScene();
+    });
+  });
 }
 
 function memberForm(kind, fields, submitLabel) {
@@ -1261,23 +1755,189 @@ function openWallet(kind, button) {
     location.hash = paths.my;
     return;
   }
-  const deposit = kind === 'deposit';
-  if (!deposit && (!member.balance || !member.accounts.length)) {
-    openDialog('Withdraw', `<div class="member-stack"><p>Available balance · ${memberMoney(member.balance)}</p>
-      ${!member.accounts.length ? link('accounts', 'Manage Accounts', 'secondary member-link') : ''}
-      ${!member.balance ? '<p>Your balance is insufficient.</p>' : ''}</div>`, button);
+  if (kind === 'deposit') {
+    openDeposit(button);
     return;
   }
-  const accountOptions = member.accounts.map(account => `<option value="${account.id}">${escapeText(accountLabel(account))}</option>`).join('');
-  const max = deposit ? 50000 : member.balance / 100;
-  const fields = `<label>${deposit ? 'Payment Method' : 'Withdrawal Account'}
-      <select name="method">${deposit ? selectOptions(walletTypes.slice(0, 2)) : accountOptions}</select></label>
-    ${!deposit ? `<p>Available balance · ${memberMoney(member.balance)}</p>` : ''}
-    <label>${deposit ? 'Deposit' : 'Withdrawal'} Amount (PHP)
-      <input name="amount" type="number" inputmode="decimal" required min="${deposit ? 500 : 0.01}" max="${max}" step="0.01"></label>
-    ${deposit ? '<small>Amount range · ₱500.00–₱50,000.00</small>' : ''}`;
-  openDialog(deposit ? 'Deposit' : 'Withdraw', memberForm(kind, fields, deposit ? 'Deposit Now' : 'Withdraw Now'), button,
-    { description: 'Sample wallet. Transactions use a local balance.' });
+  openWithdraw(button);
+}
+
+const withdrawMinimum = 100;
+
+function withdrawLogo(type) {
+  return `<img src="./assets/withdraw/${type.toLowerCase()}.webp" alt="">`;
+}
+
+function withdrawCard(account) {
+  return `<span class="withdraw-account-card" data-type="${account.type.toLowerCase()}">
+    <span>${account.type}<strong>${escapeText(account.name)}</strong></span>
+    ${withdrawLogo(account.type)}
+    <b>•••• ${escapeText(account.lastFour)}</b>
+  </span>`;
+}
+
+function openWithdraw(button) {
+  openDialog('Withdraw', `<form class="deposit-form withdraw-form" data-member-form="withdraw">
+    <div class="deposit-scroll">
+      <div class="withdraw-methods" role="radiogroup" aria-label="Withdrawal method">
+        ${walletTypes.map((type, index) => `<label><input type="radio" name="withdrawType" value="${type}" ${index ? '' : 'checked'}><span>${withdrawLogo(type)}${type}</span></label>`).join('')}
+      </div>
+      <section class="deposit-card withdraw-accounts">
+        <header><h3>Withdraw Account</h3><button type="button" data-withdraw-change hidden>Change</button></header>
+        <div data-withdraw-account></div>
+        <input type="hidden" name="method">
+      </section>
+      <section class="deposit-card withdraw-ticket">
+        <div class="withdraw-balance"><h3>Total Balance :</h3><strong>${memberMoney(member.balance)}</strong></div>
+        <div class="withdraw-amount"><h3><label for="withdraw-amount">Withdraw Amount</label></h3>
+          <div class="deposit-field"><span class="withdraw-coin" aria-hidden="true">${icon('filcoin')}</span>
+            <input id="withdraw-amount" name="amount" type="number" inputmode="decimal" step="0.01" min="${withdrawMinimum}" max="${member.balance / 100}" required>
+            <button type="button" data-withdraw-max>MAX</button>
+          </div>
+          <p class="error" data-form-error role="alert" hidden></p>
+        </div>
+      </section>
+      <p class="withdraw-help">Generally receive withdraw in 5 minutes; If your withdraw has not been received exceed 5 minutes, please contact customer service and provide your withdraw receipt.</p>
+    </div>
+    <div class="deposit-footer"><button type="submit" disabled>Withdraw Now</button></div>
+  </form>`, button, { withdraw: true });
+
+  const form = dialog.querySelector('.withdraw-form');
+  const amount = form.elements.amount;
+  const change = form.querySelector('[data-withdraw-change]');
+  const accountPanel = form.querySelector('[data-withdraw-account]');
+  const max = form.querySelector('[data-withdraw-max]');
+  const accounts = () => member.accounts.filter(account => account.type === form.elements.withdrawType.value);
+  const syncAmount = () => {
+    form.querySelector('[type="submit"]').disabled = !form.elements.method.value || !amount.validity.valid;
+    form.querySelector('[data-form-error]').hidden = true;
+  };
+
+  function showAccount(account = accounts()[0]) {
+    const type = form.elements.withdrawType.value;
+    form.elements.method.value = account?.id || '';
+    change.hidden = !account;
+    amount.disabled = max.disabled = !account;
+    amount.placeholder = account ? 'Minimum: 100.00' : 'Minimum: 0';
+    accountPanel.innerHTML = account ? withdrawCard(account) : `<button type="button" class="withdraw-add">
+      <span>${icon('plus')}</span>${type === 'Bank' ? 'Add a bank card' : `Add a ${type} Account`}</button>`;
+    syncAmount();
+  }
+
+  form.querySelector('.withdraw-methods').addEventListener('change', () => {
+    amount.value = '';
+    showAccount();
+  });
+  amount.addEventListener('input', syncAmount);
+  max.addEventListener('click', () => {
+    amount.value = (member.balance / 100).toFixed(2);
+    syncAmount();
+  });
+  change.addEventListener('click', () => {
+    const available = accounts();
+    const sheet = openWithdrawSheet('Select Withdraw Account', `<div class="withdraw-account-options">
+      ${available.map((account, index) => `<button type="button" data-withdraw-option="${index}">${withdrawCard(account)}</button>`).join('')}
+    </div>`);
+    sheet.querySelectorAll('[data-withdraw-option]').forEach(option => option.addEventListener('click', () => {
+      showAccount(available[Number(option.dataset.withdrawOption)]);
+      sheet.close();
+    }));
+  });
+  accountPanel.addEventListener('click', event => {
+    if (!event.target.closest('.withdraw-add')) return;
+    const type = form.elements.withdrawType.value;
+    const sheet = openWithdrawSheet(`Add ${type} Account`, accountForm());
+    const account = sheet.querySelector('form');
+    account.dataset.accountType = type;
+    sheet.addEventListener('withdraw-account-added', () => {
+      showAccount(accounts().at(-1));
+      change.focus();
+    });
+  });
+  showAccount();
+}
+
+function openWithdrawSheet(title, content) {
+  const sheet = document.createElement('dialog');
+  sheet.className = 'withdraw-sheet';
+  sheet.setAttribute('aria-labelledby', 'withdraw-sheet-title');
+  sheet.innerHTML = `<div class="dialog-top"><h2 id="withdraw-sheet-title">${title}</h2>
+    ${iconButton('close', 'Close', 'close')}</div>${content}`;
+  sheet.querySelectorAll('[data-action="close"]').forEach(button => {
+    button.removeAttribute('data-action');
+    button.addEventListener('click', () => sheet.close());
+  });
+  sheet.addEventListener('close', () => sheet.remove(), { once: true });
+  dialog.append(sheet);
+  sheet.showModal();
+  return sheet;
+}
+
+function accountForm() {
+  return memberForm('account', `
+    <label>Account label <input name="name" maxlength="32" required placeholder="e.g. My sample account"></label>
+    <label>Last 4 digits <input name="lastFour" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>`, 'Save');
+}
+
+function openDeposit(button) {
+  const methods = [['GCASH', 'GCash'], ['QRPH', 'QRPH'], ['MAYA', 'Maya'], ['GRABPAY', 'GrabPay']];
+  const amounts = [[500, 50], [1000, 100], ...[3000, 5000, 10000, 30000, 50000].map(amount => [amount, 200])];
+  openDialog('Deposit', `<form class="deposit-form" data-member-form="deposit">
+    <div class="deposit-scroll">
+      <section class="deposit-card"><h3 id="deposit-methods">Payment Methods</h3>
+        <div class="deposit-methods" role="radiogroup" aria-labelledby="deposit-methods">
+          ${methods.map(([label, value], index) => `<label><input type="radio" name="method" value="${value}" ${index === 0 ? 'checked' : ''}>
+            <span class="deposit-method">${index === 0 ? '<small>ϟ Fast</small>' : ''}<img src="./assets/deposit/${label.toLowerCase()}.webp" alt="">${label}</span></label>`).join('')}
+        </div>
+      </section>
+      <section class="deposit-card"><h3>Deposit Amount</h3>
+        <p class="deposit-minimum"><span aria-hidden="true">!</span> According to PAGCOR requirements, the minimum deposit amount is PHP 500</p>
+        <label class="deposit-field"><strong>PHP</strong><input name="amount" aria-label="Deposit Amount" type="number" inputmode="decimal" min="500" max="50000" step="0.01" required placeholder="Enter Amount: 500-50000.00"></label>
+        <div class="deposit-amounts">
+          ${amounts.map(([amount, bonus]) => `<button type="button" data-deposit-amount="${amount}" aria-pressed="false"><small>+${bonus} +${bonus}FS</small><strong>${amount}</strong><span>+${bonus}</span></button>`).join('')}
+        </div>
+        <p class="error" data-form-error role="alert" hidden></p>
+      </section>
+      <a class="deposit-promo" href="#${paths.newbie}"><img src="./assets/deposit/banner.webp" alt="Deposit promotion"></a>
+      <section class="deposit-card">
+        <div class="deposit-rewards"><h3><label for="first-deposit-reward">First Deposit Rewards</label></h3>
+          <button type="button" class="deposit-info" aria-label="Promotion info" aria-controls="deposit-reward-note" aria-expanded="false">ⓘ</button>
+          <input type="checkbox" role="switch" id="first-deposit-reward" checked>
+        </div>
+        <p id="deposit-reward-note" hidden>Earn up to ₱200 and 200 Free Spins on your first deposit. <a href="#${paths.newbie}">View promotion</a></p>
+        <p class="deposit-help">If your deposit has not been received exceed 5 minutes, please contact <button type="button" data-action="support">customer service</button> and provide your payment receipt.</p>
+      </section>
+    </div>
+    <div class="deposit-footer"><button type="submit" disabled>Deposit now</button></div>
+  </form>`, button, { deposit: true });
+  const form = dialog.querySelector('.deposit-form');
+  const amount = form.elements.amount;
+  const presets = form.querySelectorAll('[data-deposit-amount]');
+  function syncAmount() {
+    form.querySelector('[type="submit"]').disabled = !amount.validity.valid;
+    presets.forEach(preset => preset.setAttribute('aria-pressed', Boolean(amount.value) && Number(amount.value) === Number(preset.dataset.depositAmount)));
+  }
+  amount.addEventListener('input', syncAmount);
+  presets.forEach(preset => preset.addEventListener('click', () => {
+    amount.value = preset.dataset.depositAmount;
+    syncAmount();
+  }));
+  form.elements['first-deposit-reward'].addEventListener('change', event => {
+    form.classList.toggle('deposit-rewards-off', !event.target.checked);
+  });
+  form.querySelector('.deposit-info').addEventListener('click', event => {
+    const note = form.querySelector('#deposit-reward-note');
+    note.hidden = !note.hidden;
+    event.currentTarget.setAttribute('aria-expanded', !note.hidden);
+  });
+}
+
+function openWalletFromRoute() {
+  const action = new URLSearchParams(location.hash.split('?')[1]).get('action');
+  if (member.signedIn && (action === 'deposit' || action === 'withdraw')) {
+    const selector = `[data-action="member-${action}"]`;
+    openWallet(action, main.querySelector(selector) || header.querySelector(selector));
+  }
 }
 
 function refreshMemberRecords() {
@@ -1311,6 +1971,13 @@ const memberSubmissions = {
     if (accounts.length >= 5) return formError(form, 'This account type already has five entries.');
     if (accounts.some(account => account.lastFour === lastFour && account.name === name)) return formError(form, 'This account already exists.');
     member.accounts.push({ id: crypto.randomUUID(), type, name, lastFour });
+    const sheet = form.closest('.withdraw-sheet');
+    if (sheet) {
+      sheet.close();
+      sheet.dispatchEvent(new Event('withdraw-account-added'));
+      announce(storeMember() ? 'Account added' : 'Account added for this session');
+      return;
+    }
     finishMemberAction('Account added', '[data-action="member-add-account"]');
   },
   async feedback(form, fields) {
@@ -1353,7 +2020,7 @@ function submitWallet(form, fields) {
   const deposit = form.dataset.memberForm === 'deposit';
   const amount = Math.round(Number(fields.get('amount')) * 100);
   const account = member.accounts.find(item => item.id === fields.get('method'));
-  if (!deposit && (!account || amount > member.balance)) return formError(form, 'Check your withdrawal account and available balance.');
+  if (!deposit && (!account || amount < withdrawMinimum * 100 || amount > member.balance)) return formError(form, 'Check your withdrawal account and available balance.');
   const method = deposit ? fields.get('method') : account.type;
   member.balance += deposit ? amount : -amount;
   member.transactions.unshift({ type: deposit ? 'Deposit' : 'Withdraw', amount, method, date: Date.now(), balance: member.balance });
@@ -1361,16 +2028,15 @@ function submitWallet(form, fields) {
 }
 
 const actions = {
+  'open-selection': openSelection,
   close: () => dialog.close(),
   'member-deposit': button => openWallet('deposit', button),
   'member-withdraw': button => openWallet('withdraw', button),
   'member-add-account': button => {
-    openDialog(`Add ${walletTab} Account`, memberForm('account', `
-      <label>Account label <input name="name" maxlength="32" required placeholder="e.g. My sample account"></label>
-      <label>Last 4 digits <input name="lastFour" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></label>`,
-      'Save'), button, { description: 'Use sample account details.' });
+    openDialog(`Add ${walletTab} Account`, accountForm(), button, { description: 'Use sample account details.' });
     dialog.querySelector('form').dataset.accountType = walletTab;
   },
+  'member-vip-rewards': button => openDialog('Rewards Available', emptyMember('No rewards available'), button),
   'member-vip-details': button => openDialog('Level Details', `<dl class="dialog-details">
     <div><dt>Tier</dt><dd>${vipTier}</dd></div><div><dt>Level</dt><dd>${vipTier === 'Bronze' ? `L${vipLevel}` : 'Locked'}</dd></div>
     <div><dt>Current tier</dt><dd>Bronze</dd></div></dl>`, button),
@@ -1412,15 +2078,21 @@ const actions = {
     dialog.close();
     announce('App download unavailable');
   },
-  search: button => {
-    openDialog('Search games','<label class="search-field">Game name<input type="search" id="search-games" placeholder="Search games"></label><div id="search-results"></div>',button);
-    document.querySelector('#search-games').focus();
+  search: () => {
+    searchReturn = route();
+    searchQuery = '';
+    searchCategory = 'All Game';
+    location.hash = paths.search;
   },
-  support: button => {
-    const opener = dialog.contains(button) ? trigger : button;
-    if (dialog.open) dialog.close();
-    openDialog('Support',`<div class="dialog-menu">${link('responsible',icon('shield') + 'Responsible Gaming')}</div>`,opener);
+  'clear-game-search': button => {
+    const form = button.form;
+    form.elements.query.value = '';
+    form.querySelector('[type="submit"]').disabled = true;
+    form.elements.query.focus();
+    button.hidden = true;
+    updateGameSearch('');
   },
+  support: supportChat,
   'promo-spins': button => openDialog('My Free Spins', `
     <dl class="dialog-details"><div><dt>Available for use</dt><dd>0</dd></div><div><dt>Total winnings</dt><dd>₱0.00</dd></div></dl>
     ${accountTabs(spinTabs, spinTabs[0], 'spin-tab', 'Free Spin status')}
@@ -1503,6 +2175,27 @@ document.addEventListener('click', event => {
     return;
   }
   if (data.action) { actions[data.action](button); return; }
+  if (data.dailyDay) {
+    choice(button, 'daily-day');
+    const tiers = main.querySelector('.daily-reward-list');
+    tiers.setAttribute('aria-label', `${data.dailyDay}’s reward tiers`);
+    for (const status of tiers.querySelectorAll('.daily-tier-status')) {
+      status.textContent = data.dailyDay === 'Today' ? 'Locked' : 'Not earned';
+    }
+    return;
+  }
+  if (data.searchCategory) {
+    searchCategory = data.searchCategory;
+    choice(button, 'search-category');
+    main.querySelector('#search-matches').innerHTML = searchMatches();
+    return;
+  }
+  if (data.supportTopic !== undefined) {
+    const index = Number(data.supportTopic);
+    sendSupportMessage(supportTopics[index], supportReplies[index]);
+    dialog.querySelector('[name="message"]').focus({ preventScroll: true });
+    return;
+  }
   if (data.recordTab) {
     recordTab = data.recordTab;
     choice(button, 'record-tab');
@@ -1522,21 +2215,18 @@ document.addEventListener('click', event => {
     vipTier = data.vipTier;
     vipLevel = 0;
     choice(button, 'vip-tier');
+    document.querySelector('.vip-hero').dataset.tier = vipTier;
     document.querySelector('#vip-tier-content').innerHTML = vipTierContent();
+    document.querySelector('#vip-progress-details').innerHTML = vipProgress();
   }
   if (data.vipLevel) {
     vipLevel = Number(data.vipLevel.slice(1));
     choice(button, 'vip-level');
+    document.querySelector('.vip-tier-summary > small').textContent = vipLevel === 0 ? 'Current Tier' : 'VIP Tier';
+    document.querySelector('#vip-tier-status').innerHTML = vipTierStatus();
     document.querySelector('#vip-progress-details').innerHTML = vipProgress();
   }
-  if (data.vipRule) {
-    const descriptions = {
-      'Level Up Bonus': 'Available when you reach an eligible new VIP level.',
-      'Birthday Bonus': 'Available to eligible members around their birthday.',
-      'Semi-Monthly Bonus': 'Eligibility and rewards depend on your VIP tier and activity during each period.',
-    };
-    openDialog(data.vipRule, `<p class="dialog-note">${descriptions[data.vipRule]}</p>`, button);
-  }
+  if (data.vipRule) openVipRules(data.vipRule, button);
   if (data.skinTab) {
     skinTab = data.skinTab;
     choice(button, 'skin-tab');
@@ -1550,12 +2240,9 @@ document.addEventListener('click', event => {
     finishMemberAction('Skin applied');
   }
   if (data.game !== undefined) { playGame(button); return; }
-  if (data.promo !== undefined) {
-    const offer = offers[Number(data.promo)];
-    const [title, , , description, destination, label] = offer;
-    openDialog(title, `${offerArt(offer)}<p class="dialog-note">${description}</p>
-      <dl class="dialog-details"><div><dt>Ends</dt><dd>${promoDeadline}</dd></div></dl>
-      <div class="dialog-actions">${link(destination, label, 'primary member-link')}</div>`, button);
+  if (data.rebateDay) {
+    choice(button, 'rebate-day');
+    document.querySelector('#promo-rebate-rows').innerHTML = rebateRows(data.rebateDay);
   }
   if (data.depositSlide !== undefined) showDepositSlide(Number(data.depositSlide));
   if (data.spinTab) {
@@ -1656,6 +2343,21 @@ document.addEventListener('focusout', ({ target }) => {
 
 document.addEventListener('submit', event => {
   const form = event.target;
+  if (form.hasAttribute('data-game-search')) {
+    event.preventDefault();
+    updateGameSearch(form.elements.query.value);
+    return;
+  }
+  if (form.hasAttribute('data-support-chat')) {
+    event.preventDefault();
+    const message = form.elements.message.value.trim();
+    if (message) {
+      sendSupportMessage(message, 'Thanks for your message. You can select a topic above for help with your next step.');
+      form.reset();
+    }
+    form.elements.message.focus();
+    return;
+  }
   if (form.dataset.rankingFilter) {
     event.preventDefault();
     rankingFilters[form.dataset.rankingFilter] = Number(new FormData(form).get('value'));
@@ -1710,10 +2412,12 @@ document.addEventListener('input', ({ target }) => {
     target.form.querySelector('#feedback-count').textContent = `${target.value.length}/1000`;
     target.form.querySelector('[type="submit"]').disabled = target.form.hasAttribute('aria-busy') || !target.value.trim();
   }
-  if (target.id !== 'search-games') return;
-  const query = target.value.trim().toLowerCase();
-  const results = games.filter(([name]) => name.toLowerCase().includes(query));
-  document.querySelector('#search-results').innerHTML = query ? (results.length ? tiles(results) : '<p>No matching games.</p>') : '';
+  if (target.form?.hasAttribute('data-game-search')) {
+    const hasQuery = Boolean(target.value.trim());
+    target.form.querySelector('[type="submit"]').disabled = !hasQuery;
+    target.form.querySelector('[data-action="clear-game-search"]').hidden = !target.value;
+    if (!hasQuery && searchQuery) updateGameSearch('');
+  }
 });
 reducedMotion.addEventListener('change', scheduleCarousel);
 document.addEventListener('visibilitychange', scheduleCarousel);
@@ -1723,8 +2427,11 @@ dialog.addEventListener('close', () => {
 });
 window.addEventListener('hashchange', () => {
   clearPendingGame();
+  if (selectionSheet.open) selectionSheet.close();
   if (dialog.open) dialog.close();
   render(true);
+  openWalletFromRoute();
 });
 setInterval(refreshBettingStatus, 250);
 render();
+openWalletFromRoute();
