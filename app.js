@@ -4,7 +4,7 @@ const paths = {
   coinMall: '/filcoin/mall', coinFaq: '/filcoin/faq', coinHistory: '/filcoin/history',
   my: '/my', responsible: '/my/responsible-gaming', vip: '/my/vip', verification: '/my/verification',
   transaction: '/my/transaction', bets: '/my/bet-history', bonus: '/my/bonus', accounts: '/my/accounts',
-  news: '/my/news', about: '/my/about', feedback: '/my/feedback', skins: '/my/skins',
+  news: '/my/news', about: '/my/about', feedback: '/my/feedback', feedbackHistory: '/my/feedback/history', brandIntro: '/my/about/brand-introduction', skins: '/my/skins',
 };
 const navigation = [['home','Home'], ['game','Game'], ['promos','Promos'], ['filcoin','Filcoin'], ['my','My']];
 const icons = {
@@ -494,7 +494,7 @@ function homeGameSection(title, symbol, entries, filter) {
   </div>${tiles(entries)}</section>`;
 }
 
-function homeFooter() {
+function siteFooter() {
   const social = [
     ['facebook', 'Facebook', 'https://www.facebook.com/FilbetPHofficial/'],
     ['instagram', 'Instagram', 'https://www.instagram.com/filbetphofficial'],
@@ -508,7 +508,7 @@ function homeFooter() {
   const imageLink = ([asset, label, href]) => `<a href="${href}" target="_blank" rel="noopener noreferrer">
     <img src="./assets/footer/${asset}.webp" alt="${label}" loading="lazy">
   </a>`;
-  return `<footer class="home-footer">
+  return `<footer class="site-footer">
     <h2>Follow Us</h2>
     <div class="footer-social">${social.map(imageLink).join('')}</div>
     <div class="footer-regulatory">${regulatory.map(imageLink).join('')}</div>
@@ -538,7 +538,7 @@ function homePage() {
   </section>
   ${homeActivity()}
   ${['Live', 'Fishing', 'Sport'].map(title => homeGameSection(title, categoryIcons[categories.indexOf(title)], games.filter(entry => entry[2] === title), title)).join('')}
-  ${homeFooter()}`;
+  `;
 }
 
 function gameVendors() {
@@ -751,7 +751,7 @@ const coinHistoryEmpty = () => coinHistoryTab === 'Earn Filcoins' ? 'No earning 
 const memberTitles = {
   responsible: 'Responsible Gaming', vip: 'VIP Center', verification: 'KYC Verification',
   transaction: 'Transaction', bets: 'Bet History', bonus: 'Bonus', accounts: 'Found Accounts',
-  news: 'News', about: 'About Filbet', feedback: 'Feedback', skins: 'Skins',
+  news: 'News', about: 'About Filbet', feedback: 'Feedback', feedbackHistory: 'History', brandIntro: 'Brand Introduction', skins: 'Skins',
 };
 const accountRows = [['list','news'],['spark','about'],['chat','feedback'],['my','skins'],['shield','responsible']];
 const shortcuts = [['list','transaction','Transaction'],['history','bets','Bet History'],['promos','bonus','Bonus'],['wallet','accounts','Account']];
@@ -813,12 +813,6 @@ function myPage() {
   <section class="card settings-list" aria-label="Account settings">
     ${link('verification', `<span class="row-icon">${icon('shield')}</span><span>KYC Verification</span><span class="row-action">${member.verification || 'Verify now'}</span><span class="setting-arrow">${icon('next')}</span>`, 'setting-row verify')}
     ${accountRows.map(([symbol,key]) => link(key, settingContent(symbol, memberTitles[key]), 'setting-row')).join('')}
-  </section>
-  <section class="card member-stack">
-    <h2>Join Filbet Community</h2>
-    <div class="member-links">${external('https://www.facebook.com/FilbetPHofficial/', 'Facebook')}${external('https://www.instagram.com/filbetphofficial', 'Instagram')}${external('https://t.me/+bzBAYe2phTczYTg1', 'Telegram')}</div>
-    <div class="member-links">${external('https://www.pagcor.ph/', 'PAGCOR')}${external('https://www.npgh.ph/', 'NPGH')}</div>
-    <small>21 and above only. Gamble responsibly.</small>
   </section>
   ${memberButton('Log Out', 'member-logout', 'secondary member-wide')}`;
 }
@@ -929,17 +923,50 @@ function skinChoices() {
     </button>`).join('')}</div>`;
 }
 
+let feedbackPictures = [];
+const feedbackImageTypes = /^image\/(png|jpeg|webp|gif|avif|bmp)$/;
+
+function clearFeedbackPictures() {
+  for (const { url } of feedbackPictures) URL.revokeObjectURL(url);
+  feedbackPictures = [];
+}
+
 function feedbackPage() {
-  return `<section class="member-stack">
-    ${memberButton('History', 'member-feedback-history', 'secondary member-wide')}
-    <form class="card member-stack member-form" data-member-form="feedback">
-      <label>Describe <textarea name="message" rows="5" maxlength="1000" required placeholder="What can we improve?"></textarea></label>
-      <small id="feedback-count">0/1000</small>
-      <label>Picture <input type="file" name="pictures" accept="image/png,image/jpeg,image/webp,image/gif" multiple></label>
+  return `<form class="feedback-form member-form" data-member-form="feedback">
+    <section class="card member-stack">
+      <div class="row member-heading"><label for="feedback-message">Describe:</label><small id="feedback-count">0/1000</small></div>
+      <textarea id="feedback-message" name="message" maxlength="1000" required placeholder="Your suggestion matters. What can we improve on?"></textarea>
+    </section>
+    <section class="card member-stack" aria-labelledby="feedback-pictures-title">
+      <h2 id="feedback-pictures-title">Picture</h2>
+      <div class="feedback-pictures">
+        <div id="feedback-previews"></div>
+        <label class="feedback-picker">${icon('plus')}<span class="sr-only">Add pictures</span>
+          <input type="file" name="pictures" accept="image/*" multiple>
+        </label>
+      </div>
       <p class="error" data-form-error role="alert" hidden></p>
-      <button type="submit" class="primary">Submit</button>
-    </form>
-  </section>`;
+    </section>
+    <button type="submit" class="primary member-wide" disabled>Submit</button>
+  </form>`;
+}
+
+function feedbackHistoryPage() {
+  if (!member.feedback.length) return emptyMember('no data');
+  return `<ul class="member-stack member-feedback-list">${member.feedback.map(entry => `<li class="card">
+    <small>${memberDate.format(entry.date)}</small><p>${escapeText(entry.message)}</p>
+    ${entry.images.map(image => `<img src="${image}" alt="Feedback attachment">`).join('')}
+  </li>`).join('')}</ul>`;
+}
+
+function updateFeedbackPictures(form) {
+  form.querySelector('#feedback-previews').innerHTML = feedbackPictures.map(({ file, url }, index) => `
+    <div class="feedback-preview"><img src="${url}" alt="${escapeText(file.name)}">
+      <button type="button" class="icon-button" data-remove-picture="${index}" aria-label="Remove picture ${index + 1}">${icon('close')}</button>
+    </div>`).join('');
+  const picker = form.elements.pictures;
+  picker.disabled = feedbackPictures.length >= 3;
+  picker.closest('label').hidden = picker.disabled;
 }
 
 function verificationPage() {
@@ -952,10 +979,27 @@ function verificationPage() {
 }
 
 function aboutPage() {
-  return `<section class="card member-stack">
-    <details><summary>Brand Introduction</summary><p>Filbet is a Philippine gaming brand operated by Gotech Entertainment Inc.</p></details>
-    <div class="member-links">${external('https://www.filbet.com/s-docs/terms-of-use', 'Terms of use')}${external('https://www.filbet.com/s-docs/privacy-policy', 'Privacy policy')}</div>
+  return `<section class="card settings-list" aria-label="About Filbet">
+    ${link('brandIntro', settingContent('spark', 'Brand Introduction'), 'setting-row')}
+    <a class="setting-row" href="https://www.filbet.com/s-docs/terms-of-use">${settingContent('list', 'Terms of use')}</a>
+    <a class="setting-row" href="https://www.filbet.com/s-docs/privacy-policy">${settingContent('shield', 'Privacy policy')}</a>
   </section>`;
+}
+
+function brandIntroPage() {
+  return `<article class="member-stack">
+    <section class="card member-stack"><h2>Introduction</h2>
+      <p>Filbet is an online gaming brand operated by GoTech Entertainment Inc. in the Philippines.</p>
+    </section>
+    <section class="card member-stack"><h2>Company Overview</h2>
+      <p>GoTech Entertainment Inc. was registered with the Philippine Securities and Exchange Commission in 2022. Filbet offers sports betting, live games, and casino games.</p>
+    </section>
+    <section class="card member-stack"><h2>Follow Us</h2><div class="member-links">
+      ${external('https://www.facebook.com/FilbetPHofficial/', 'Facebook')}
+      ${external('https://www.instagram.com/filbetphofficial', 'Instagram')}
+      ${external('https://t.me/+bzBAYe2phTczYTg1', 'Telegram')}
+    </div></section>
+  </article>`;
 }
 
 function timeLabel(value) {
@@ -1005,7 +1049,7 @@ const pages = {
   coinFaq: coinFaqPage, coinHistory: coinHistoryPage, my: myPage, responsible: responsiblePage,
   vip: vipPage, verification: verificationPage, transaction: () => recordPage('transaction'),
   bets: () => recordPage('bets'), bonus: () => recordPage('bonus'), accounts: accountsPage,
-  news: () => emptyMember('No announcements yet.'), about: aboutPage, feedback: feedbackPage, skins: skinsPage,
+  news: () => emptyMember('No announcements yet.'), about: aboutPage, brandIntro: brandIntroPage, feedback: feedbackPage, feedbackHistory: feedbackHistoryPage, skins: skinsPage,
 };
 nav.innerHTML = navigation.map(([key,label]) => `<a href="#${paths[key]}" data-route="${key}"><span>${icon(key)}</span>${label}</a>`).join('');
 history.scrollRestoration = 'manual';
@@ -1017,9 +1061,11 @@ function render(moveFocus = false) {
   const coinTitle = coinSubpageTitles[current];
   const active = rankingTitle ? 'game' : current === 'coinMall' || coinTitle ? 'filcoin' : current === 'daily' ? 'home' : current === 'newbie' ? 'promos' : memberTitle ? 'my' : current;
   document.title = `FB_Mobile · ${(current === 'daily' ? 'Daily Rewards' : current === 'newbie' ? 'Newbie Rewards' : coinTitle || memberTitle) || rankingTitle || navigation.find(([key]) => key === active)[1]}`;
-  header.className = current === 'daily' || current === 'my' || current === 'newbie' || memberTitle || coinTitle || rankingTitle ? 'topbar subbar' : 'topbar';
+  header.className = current === 'daily' || current === 'newbie' || memberTitle || coinTitle || rankingTitle ? 'topbar subbar' : 'topbar';
   resetCarouselProgress();
-  nav.hidden = Boolean(rankingTitle);
+  const standaloneMember = ['about', 'feedback', 'feedbackHistory', 'brandIntro'].includes(current);
+  nav.hidden = Boolean(rankingTitle || standaloneMember);
+  clearFeedbackPictures();
   if (rankingTitle) {
     const target = current === 'rtpAbout' ? 'rank' : rankingReturn;
     header.innerHTML = `${link(target, icon('close') + '<span class="sr-only">Close</span>', 'icon-button back')}<h1>${rankingTitle}</h1>`;
@@ -1029,11 +1075,14 @@ function render(moveFocus = false) {
     header.innerHTML = `${link('promos', icon('back') + '<span class="sr-only">Back to Promos</span>', 'icon-button back')}<h1>Newbie Rewards</h1>`;
   } else if (coinTitle) {
     header.innerHTML = `${link(coinReturn, icon('back') + '<span class="sr-only">Back to Filcoin</span>', 'icon-button back')}<h1>${coinTitle}</h1>`;
+  } else if (standaloneMember) {
+    const back = { about: ['my', 'Back to My'], feedback: ['my', 'Close Feedback'], feedbackHistory: ['feedback', 'Back to Feedback'], brandIntro: ['about', 'Back to About Filbet'] };
+    const [target, label] = back[current];
+    const symbol = current === 'feedback' ? 'close' : 'back';
+    header.innerHTML = `${link(target, icon(symbol) + `<span class="sr-only">${label}</span>`, 'icon-button back')}<h1>${memberTitle}</h1>
+      ${current === 'feedback' && member.signedIn ? link('feedbackHistory', 'History', 'text-button feedback-history') : ''}`;
   } else if (memberTitle) {
     header.innerHTML = `${link('my',icon('back') + '<span class="sr-only">Back to My</span>','icon-button back')}<h1>${memberTitle}</h1>`;
-  } else if (current === 'my') {
-    header.innerHTML = `${iconButton('menu','Menu','menu')}<h1>My</h1>
-      <div class="top-actions">${iconButton('search','Search games','search')}${iconButton('support','Support','support')}</div>`;
   } else {
     header.innerHTML = `${iconButton('menu','Menu','menu')}${link('home','<span class="brand-mark" aria-hidden="true">F</span><span>Filbet</span>','brand')}
       <div class="top-actions"><button type="button" class="balance" data-action="member-deposit" aria-label="Deposit · ${memberMoney(member.balance)}">${icon('wallet')} <span>${memberMoney(member.balance)}</span></button>
@@ -1045,7 +1094,10 @@ function render(moveFocus = false) {
   } else if (current === 'responsible') {
     draft = { ...limits };
     renderSettings();
-  } else main.innerHTML = pages[current]();
+  } else {
+    const footer = navigation.some(([key]) => key === current) ? siteFooter() : '';
+    main.innerHTML = pages[current]() + footer;
+  }
   if (current === 'home') bindHomeCarousel();
   if (current === 'promos') {
     bindCarouselProgress(main.querySelector('.deposit-carousel'));
@@ -1262,14 +1314,12 @@ const memberSubmissions = {
     finishMemberAction('Account added', '[data-action="member-add-account"]');
   },
   async feedback(form, fields) {
+    if (form.hasAttribute('aria-busy')) return;
     const message = fields.get('message').trim();
-    const pictures = fields.getAll('pictures').filter(file => file.size > 0);
+    const pictures = feedbackPictures.map(({ file }) => file);
     if (!message) return formError(form, 'Enter your feedback.');
-    if (pictures.length > 3 || pictures.some(file => !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) ||
-        pictures.reduce((size, file) => size + file.size, 0) > 1024 * 1024) {
-      return formError(form, 'Choose up to three PNG, JPEG, WebP or GIF files, up to 1 MB total.');
-    }
     const submit = form.querySelector('[type="submit"]');
+    form.setAttribute('aria-busy', 'true');
     submit.disabled = true;
     try {
       const images = await Promise.all(pictures.map(file => new Promise((resolve, reject) => {
@@ -1280,13 +1330,17 @@ const memberSubmissions = {
       })));
       member.feedback.unshift({ message, images, date: Date.now() });
       form.reset();
-      const count = form.querySelector('#feedback-count');
-      count.textContent = '0/1000';
+      if (form.isConnected) {
+        clearFeedbackPictures();
+        updateFeedbackPictures(form);
+      }
+      form.querySelector('#feedback-count').textContent = '0/1000';
       finishMemberAction('Feedback saved');
     } catch {
       formError(form, 'Could not read the selected pictures.');
     } finally {
-      submit.disabled = false;
+      form.removeAttribute('aria-busy');
+      submit.disabled = !form.elements.message.value.trim();
     }
   },
   verification() {
@@ -1317,11 +1371,6 @@ const actions = {
       'Save'), button, { description: 'Use sample account details.' });
     dialog.querySelector('form').dataset.accountType = walletTab;
   },
-  'member-feedback-history': button => openDialog('Feedback History', member.feedback.length ?
-    `<ul class="member-stack member-feedback-list">${member.feedback.map(entry => `<li class="card">
-      <small>${memberDate.format(entry.date)}</small><p>${escapeText(entry.message)}</p>
-      ${entry.images.map(image => `<img src="${image}" alt="Feedback attachment">`).join('')}
-    </li>`).join('')}</ul>` : emptyMember('No feedback yet.'), button),
   'member-vip-details': button => openDialog('Level Details', `<dl class="dialog-details">
     <div><dt>Tier</dt><dd>${vipTier}</dd></div><div><dt>Level</dt><dd>${vipTier === 'Bronze' ? `L${vipLevel}` : 'Locked'}</dd></div>
     <div><dt>Current tier</dt><dd>Bronze</dd></div></dl>`, button),
@@ -1445,6 +1494,14 @@ document.addEventListener('click', event => {
     return;
   }
   const data = button.dataset;
+  if (data.removePicture !== undefined) {
+    const form = button.form;
+    const [picture] = feedbackPictures.splice(Number(data.removePicture), 1);
+    if (picture) URL.revokeObjectURL(picture.url);
+    updateFeedbackPictures(form);
+    form.elements.pictures.focus();
+    return;
+  }
   if (data.action) { actions[data.action](button); return; }
   if (data.recordTab) {
     recordTab = data.recordTab;
@@ -1617,6 +1674,18 @@ document.addEventListener('submit', event => {
 });
 
 document.addEventListener('change', ({ target }) => {
+  if (target.name === 'pictures' && target.form?.dataset.memberForm === 'feedback') {
+    const form = target.form;
+    const files = Array.from(target.files);
+    const totalSize = [...feedbackPictures.map(({ file }) => file), ...files].reduce((bytes, file) => bytes + file.size, 0);
+    target.value = '';
+    if (feedbackPictures.length + files.length > 3 || totalSize > 1024 * 1024 || files.some(file => !feedbackImageTypes.test(file.type))) {
+      return formError(form, 'Choose up to three supported images, up to 1 MB total.');
+    }
+    form.querySelector('[data-form-error]').hidden = true;
+    feedbackPictures.push(...files.map(file => ({ file, url: URL.createObjectURL(file) })));
+    updateFeedbackPictures(form);
+  }
   if (target.id === 'record-filter' || target.id === 'record-period') refreshMemberRecords();
   if (target.dataset.coinFilter) {
     if (target.dataset.coinFilter === 'order') coinOrder = Number(target.value);
@@ -1638,7 +1707,8 @@ document.addEventListener('keydown', event => {
 });
 document.addEventListener('input', ({ target }) => {
   if (target.name === 'message' && target.form?.dataset.memberForm === 'feedback') {
-    document.querySelector('#feedback-count').textContent = `${target.value.length}/1000`;
+    target.form.querySelector('#feedback-count').textContent = `${target.value.length}/1000`;
+    target.form.querySelector('[type="submit"]').disabled = target.form.hasAttribute('aria-busy') || !target.value.trim();
   }
   if (target.id !== 'search-games') return;
   const query = target.value.trim().toLowerCase();
